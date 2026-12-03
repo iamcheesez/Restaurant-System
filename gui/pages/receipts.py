@@ -1,12 +1,14 @@
-"""Receipts: find receipts by date, receipt, order or table, and preview one as it would print."""
+"""Receipts: find receipts by date, receipt, order or table, preview one as it would print, print it
+or save it as a text file."""
 import tkinter as tk
 from tkinter import ttk
 
 import restaurant_system as rs
+from gui import manage_actions
 from gui.formatting import day_and_time, money, parse_whole_number, plural, receipt_text
 from gui.pages.base import Page
 from gui.theme import COLORS, FONTS
-from gui.widgets import Card, Column, DataTable, LabeledEntry
+from gui.widgets import AutoScrollbar, Card, Column, DataTable, LabeledEntry
 
 
 class ReceiptsPage(Page):
@@ -49,22 +51,26 @@ class ReceiptsPage(Page):
 
         preview = Card(split, title="Receipt")
         preview.grid(row=0, column=1, sticky="nsew")
+        actions = ttk.Frame(preview.body, style="Surface.TFrame")
+        actions.pack(side="bottom", fill="x", pady=(12, 0))
         paper = tk.Frame(preview.body, background=COLORS["page"], padx=14, pady=14)
         paper.pack(fill="both", expand=True)
+        paper.rowconfigure(0, weight=1)
+        paper.columnconfigure(0, weight=1)
         self.paper = tk.Text(paper, width=42, height=20, font=FONTS["mono"], background=COLORS["surface"],
                              foreground=COLORS["ink"], relief="flat", padx=16, pady=14, wrap="none",
                              highlightthickness=1, highlightbackground=COLORS["border"],
                              highlightcolor=COLORS["primary"])
-        self.paper.pack(fill="both", expand=True)
-        self.paper.configure(state="disabled")
-        actions = ttk.Frame(preview.body, style="Surface.TFrame")
-        actions.pack(fill="x", pady=(12, 0))
+        self.paper.grid(row=0, column=0, sticky="nsew")
+        scroll = AutoScrollbar(paper, orient="vertical", command=self.paper.yview)
+        scroll.grid(row=0, column=1, sticky="ns")
+        self.paper.configure(yscrollcommand=scroll.set, state="disabled")  # a long receipt scrolls
         self.print_button = ttk.Button(actions, text="Print receipt", style="Primary.TButton",
-                                       command=self.later("Printing receipts"))
+                                       command=self.print_receipt)
         self.print_button.pack(side="right")
-        self.save_button = ttk.Button(actions, text="Save as text", command=self.later("Saving receipts"))
+        self.save_button = ttk.Button(actions, text="Save as text", command=self.save_receipt)
         self.save_button.pack(side="right", padx=(0, 8))
-        self._set_paper("Select a receipt to see it here.")
+        self._show_receipt(None)
 
     def on_show(self, receipt_id=None, **kwargs):
         self.refresh()
@@ -94,7 +100,7 @@ class ReceiptsPage(Page):
         total = sum(r["amount"] for r in receipts)
         self.header.set(subtitle=f"{plural(len(receipts), 'receipt')} shown, {money(total)} in total.")
         if self.table.selected() is None:
-            self._set_paper("Select a receipt to see it here.")
+            self._show_receipt(None)
 
     def _show_receipt(self, row):
         state = ["!disabled"] if row else ["disabled"]
@@ -112,3 +118,13 @@ class ReceiptsPage(Page):
         self.paper.delete("1.0", "end")
         self.paper.insert("1.0", text)
         self.paper.configure(state="disabled")
+
+    def print_receipt(self):
+        row = self.table.selected()
+        if row is not None:
+            manage_actions.print_receipt(self.app, row["receipt_id"])
+
+    def save_receipt(self):
+        row = self.table.selected()
+        if row is not None:
+            manage_actions.save_receipt(self.app, row["receipt_id"])

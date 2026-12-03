@@ -20,13 +20,21 @@ The first command creates `restaurant.db` with realistic demo data. The second s
 
 On Windows, use `py` instead of `python` if `python` isn't found.
 
-### Desktop app (work in progress)
+### Desktop app
 
 ```
 python restaurant_gui.py
 ```
 
-This opens the desktop version on the same `restaurant.db` (the one next to `restaurant_gui.py`; use `--db PATH` for another file). Tables and orders work fully: seat customers, open an order (double-click an occupied table), add and remove items, show the bill, transfer, cancel and pay. The menu, receipts, reports and employees pages show their data, but their buttons that change data are not connected yet; they say so in the status bar.
+This opens the desktop version on the same `restaurant.db` (the one next to `restaurant_gui.py`; use `--db PATH` for another file). Every feature of the terminal program is available:
+
+- **Tables and orders:** seat customers, open an order (double-click an occupied table), add and remove items, show the bill, transfer, cancel and pay.
+- **Menu:** add a dish (in an existing or new category), edit its name, category or price, mark it sold out or available, and delete it.
+- **Receipts:** find a receipt, preview it, print it on the default printer or save it as a text file.
+- **Reports:** daily sales, best sellers and busiest hours for a date range.
+- **Employees:** add an employee, change a password and remove an employee.
+
+The business rules are the program's own, so the app refuses the same things the terminal does (for example renaming a dish that is on orders, or removing an employee who handled orders) and shows the reason.
 
 ## Demo logins
 
@@ -129,6 +137,9 @@ The desktop app in `gui/` sits on top of the same service functions: GUI → ser
 | `dialogs.py` | Message, confirmation and form dialogs |
 | `order_dialogs.py` | Add items, bill, transfer and payment dialogs |
 | `actions.py` | Table and order actions shared by the Tables and Order pages: ask, confirm, call one service function, report the result |
+| `manage_dialogs.py` | Forms for adding and editing dishes, adding employees and changing passwords |
+| `manage_actions.py` | Menu, receipt and employee actions, in the same ask, confirm, call, report pattern |
+| `printing.py` | Sends a receipt to the default printer or saves it as a text file |
 | `theme.py` | Colors, fonts and styles for the whole app |
 | `formatting.py` | Turns data into display text (money, times, the printed receipt) |
 
@@ -138,7 +149,7 @@ The desktop app in `gui/` sits on top of the same service functions: GUI → ser
 python tests/run_all.py
 ```
 
-This runs every test suite in order on a fresh test database and prints the total. Suites 1–6 drive the terminal program like a person would, so they need macOS or Linux. Suite 7 tests the service functions directly, and suite 8 checks that the terminal program still behaves exactly as it did before the service layer was added (it needs git). Suite 9 checks the GUI code (no SQL, service functions only), suite 10 opens the GUI and clicks through every page, and suite 11 seats customers, adds and removes items, transfers, cancels and pays through the GUI's real dialogs. Suites 10 and 11 are skipped when Tkinter or a display isn't available.
+This runs every test suite in order on a fresh test database and prints the total. Suites 1–6 drive the terminal program like a person would, so they need macOS or Linux. Suite 7 tests the service functions directly, and suite 8 checks that the terminal program still behaves exactly as it did before the service layer was added (it needs git). Suite 9 checks the GUI code (no SQL, service functions only), suite 10 opens the GUI and clicks through every page, suite 11 seats customers, adds and removes items, transfers, cancels and pays through the GUI's real dialogs, and suite 12 does the same for the menu, receipts and employees. Suites 10 to 12 are skipped when Tkinter or a display isn't available.
 
 ## Files
 

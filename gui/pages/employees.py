@@ -1,7 +1,9 @@
-"""Employees: staff list with their order history. Passwords and hashes are never shown."""
+"""Employees: staff list with their order history; add employees, change passwords, remove employees.
+Passwords and hashes are never shown."""
 from tkinter import ttk
 
 import restaurant_system as rs
+from gui import manage_actions
 from gui.formatting import plural
 from gui.pages.base import Page
 from gui.widgets import Card, Column, DataTable
@@ -12,7 +14,7 @@ class EmployeesPage(Page):
     title = "Employees"
 
     def build(self):
-        self.header.add_action("Add employee", self.later("Adding employees"), style="Primary.TButton")
+        self.add_button = self.header.add_action("Add employee", self.add_employee, style="Primary.TButton")
         card = Card(self.body)
         card.pack(fill="both", expand=True)
         self.table = DataTable(card.body, [
@@ -23,17 +25,17 @@ class EmployeesPage(Page):
             Column("receipts", "Receipts issued", 140, anchor="e"),
             Column("note", "", 100),
         ], empty_message="No employees.", on_select=self._selected, height=12)
-        self.table.pack(fill="both", expand=True)
-
+        # the reason and the buttons are packed at the bottom first, so a short window shrinks the list instead
+        self.reason = ttk.Label(card.body, style="SurfaceMuted.TLabel", wraplength=700, justify="left")
+        self.reason.pack(side="bottom", anchor="w", pady=(10, 0))
         actions = ttk.Frame(card.body, style="Surface.TFrame")
-        actions.pack(fill="x", pady=(12, 0))
-        self.change_password = ttk.Button(actions, text="Change password", command=self.later("Changing passwords"))
+        actions.pack(side="bottom", fill="x", pady=(12, 0))
+        self.change_password = ttk.Button(actions, text="Change password", command=self.change_password_clicked)
         self.change_password.pack(side="left")
         self.remove = ttk.Button(actions, text="Remove employee", style="Danger.TButton",
-                                 command=self.later("Removing employees"))
+                                 command=self.remove_clicked)
         self.remove.pack(side="right")
-        self.reason = ttk.Label(card.body, style="SurfaceMuted.TLabel", wraplength=700, justify="left")
-        self.reason.pack(anchor="w", pady=(10, 0))
+        self.table.pack(fill="both", expand=True)
         self._selected(None)
 
     def refresh(self):
@@ -59,3 +61,25 @@ class EmployeesPage(Page):
                                     self.app.session.employee_id, report=False)
         self.remove.state(["!disabled"] if ok else ["disabled"])
         self.reason.configure(text="" if ok else problem.replace("\n", " "))
+
+    # ------------------------------------------------------------ actions
+
+    def add_employee(self):
+        employee_id = manage_actions.add_employee(self.app)
+        self.refresh()
+        if employee_id is not None:
+            self.table.select(employee_id)
+
+    def change_password_clicked(self):
+        employee = self.table.selected()
+        if employee is None:
+            return
+        manage_actions.change_password(self.app, employee)
+        self.refresh()
+
+    def remove_clicked(self):
+        employee = self.table.selected()
+        if employee is None:
+            return
+        manage_actions.remove_employee(self.app, employee)
+        self.refresh()

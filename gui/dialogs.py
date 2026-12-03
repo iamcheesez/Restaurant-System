@@ -60,6 +60,13 @@ class Dialog(tk.Toplevel):
         self.wait_window()
         return self.result
 
+    def refit(self):
+        """Grow or shrink to fit the content after it changed (for example an error message appeared),
+        keeping the dialog where it is, so its buttons never get cut off."""
+        self.update_idletasks()
+        width = max(self._width, self.winfo_reqwidth())
+        self.geometry(f"{width}x{self.winfo_reqheight()}+{self.winfo_x()}+{self.winfo_y()}")
+
     def close(self, result=None):
         self.result = result
         try:
@@ -101,55 +108,72 @@ class ConfirmDialog(Dialog):
 
 
 class FormDialog(Dialog):
-    """Base for Phase 4 forms (add dish, change password, pay...).
+    """Base for forms (add dish, edit dish, add employee, change password).
 
-    Subclasses add fields with add_entry()/add_combo() and implement submit(values), which returns
-    None to close the dialog (result = values) or an error message to show inside the dialog.
+    Subclasses add fields with add_entry()/add_combo() and implement submit(values). submit runs
+    the service call and returns None when it worked (after setting self.outcome to what the dialog
+    should return) or an error message, which is shown inside the dialog so the user can fix the
+    input. The dialog's result is self.outcome, never the typed values, so passwords never leave it.
+    Password fields are cleared after every failed attempt.
     """
 
-    def __init__(self, parent, title, submit_text, intro=None, danger=False):
-        super().__init__(parent, title)
+    def __init__(self, parent, title, submit_text, intro=None, danger=False, width=440):
+        super().__init__(parent, title, width=width)
         ttk.Label(self.body, text=title, style="Section.TLabel").pack(anchor="w")
         if intro:
-            ttk.Label(self.body, text=intro, style="SurfaceMuted.TLabel", wraplength=380, justify="left").pack(
-                anchor="w", pady=(4, 0))
-        self.fields = {}
+            ttk.Label(self.body, text=intro, style="SurfaceMuted.TLabel", wraplength=width - 48,
+                      justify="left").pack(anchor="w", pady=(4, 0))
+        self.fields, self.entries, self.secret = {}, {}, set()
+        self.outcome = None
         self.form = ttk.Frame(self.body, style="Surface.TFrame")
-        self.form.pack(fill="x", pady=(14, 0))
-        self.error = ttk.Label(self.body, style="SurfaceError.TLabel", wraplength=380, justify="left")
+        self.form.pack(fill="x", pady=(10, 0))
+        self.error = ttk.Label(self.body, style="SurfaceError.TLabel", wraplength=width - 48, justify="left")
         self.error.pack(anchor="w", pady=(10, 0))
-        self.add_buttons([("Cancel", self.cancel, "TButton"),
-                          (submit_text, self._submit, "Danger.TButton" if danger else "Primary.TButton")])
+        self.cancel_button, self.submit_button = self.add_buttons([
+            ("Cancel", self.cancel, "TButton"), (submit_text, self._submit, "Danger.TButton" if danger else "Primary.TButton")])
 
     def add_entry(self, key, label, show=None, initial=""):
         ttk.Label(self.form, text=label, style="SurfaceSmall.TLabel").pack(anchor="w", pady=(8, 0))
         var = tk.StringVar(value=initial)
         entry = ttk.Entry(self.form, textvariable=var, show=show or "")
         entry.pack(fill="x", pady=(3, 0))
-        self.fields[key] = var
+        self.fields[key], self.entries[key] = var, entry
+        if show:
+            self.secret.add(key)
         return entry
 
-    def add_combo(self, key, label, values, initial=None):
+    def add_combo(self, key, label, values, initial=None, editable=False):
+        """A drop-down list. editable=True also lets the user type a value that is not in the list."""
         ttk.Label(self.form, text=label, style="SurfaceSmall.TLabel").pack(anchor="w", pady=(8, 0))
-        var = tk.StringVar(value=initial if initial is not None else (values[0] if values else ""))
-        combo = ttk.Combobox(self.form, textvariable=var, values=list(values), state="readonly")
+        var = tk.StringVar(value=initial if initial is not None else ("" if editable or not values else values[0]))
+        combo = ttk.Combobox(self.form, textvariable=var, values=list(values),
+                             state="normal" if editable else "readonly")
         combo.pack(fill="x", pady=(3, 0))
-        self.fields[key] = var
+        self.fields[key], self.entries[key] = var, combo
         return combo
+
+    def add_note(self, text):
+        label = ttk.Label(self.form, text=text, style="SurfaceSmall.TLabel", wraplength=self._width - 48,
+                          justify="left")
+        label.pack(anchor="w", pady=(6, 0))
+        return label
 
     def values(self):
         return {key: var.get() for key, var in self.fields.items()}
 
     def submit(self, values):
+        self.outcome = True
         return None
 
     def _submit(self):
-        values = self.values()
-        problem = self.submit(values)
+        problem = self.submit(self.values())
         if problem:
             self.error.configure(text=problem)
+            self.refit()
+            for key in self.secret:  # never leave a rejected password sitting in the form
+                self.fields[key].set("")
         else:
-            self.close(values)
+            self.close(self.outcome)
 
 
 def show_message(parent, title, message, error=False):

@@ -1,8 +1,8 @@
 """GUI smoke tests: open the real window on a seeded database and drive it like a user would.
 
 Needs Tkinter and a display (on Linux without a screen, run it under Xvfb). Otherwise it reports
-SKIPPED. Dialogs are replaced by recorders so the run never blocks. Phase 3 is read-only, so the
-whole session must leave the database exactly as it was.
+SKIPPED. Dialogs are replaced by recorders that close them unanswered, so the run never blocks and
+the whole session must leave the database exactly as it was.
 """
 import os, shutil, sqlite3, sys
 
@@ -281,19 +281,22 @@ ep.table.select(5)
 settle(app)
 check("employees: someone without history can be removed", not disabled(ep.remove) and ep.reason.cget("text") == "")
 
-# ---------------------------------------------------------------- Phase 4 placeholders change nothing
+# ---------------------------------------------------------------- buttons whose dialog is closed change nothing
+# (Phase 4B connected the last placeholder buttons. Here every dialog is closed unanswered, so the Menu and
+# Employees buttons must open their dialog and leave the database alone. Suite 12 drives them for real.)
 before = dump()
-placeholder_buttons = [ep.remove, ep.change_password]
+n_shown = len(shown)
+dialog_buttons = [ep.remove, ep.change_password]
 app.show_page("menu")
 settle(app)
 mp.table.select(5)
-placeholder_buttons += [mp.edit, mp.availability, mp.delete]
-for b in placeholder_buttons:
+settle(app)
+dialog_buttons += [mp.edit, mp.delete]
+for b in dialog_buttons:
     b.invoke()
-# (Phase 4A connected the order and table buttons, so only Menu and Employees buttons are placeholders now.)
-check("placeholder buttons only show a status message", app.status.kind == "info" and "Phase 4" in app.status.text,
-      app.status.text)
-check("placeholder buttons changed nothing in the database", dump() == before)
+check("Menu and Employees buttons open their dialogs (no placeholders left)",
+      len(shown) - n_shown == len(dialog_buttons) and "Phase 4" not in app.status.text, shown[n_shown:])
+check("dialogs closed without answering changed nothing in the database", dump() == before)
 
 # ---------------------------------------------------------------- errors become readable messages
 ok, message = app.call(lambda db: (_ for _ in ()).throw(rs.RestaurantError("A rule was broken.")))

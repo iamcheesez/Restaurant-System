@@ -23,7 +23,7 @@ import restaurant_system as rs  # noqa: E402
 import seed_database  # noqa: E402
 import gui.app as app_module  # noqa: E402
 from gui import dialogs  # noqa: E402
-from gui.formatting import money  # noqa: E402
+from gui.formatting import day_and_time, money  # noqa: E402
 
 WORK = os.path.join(WORK_ROOT, "gui_orders")
 shutil.rmtree(WORK, ignore_errors=True)
@@ -201,7 +201,7 @@ check("B double-clicking occupied table 3 opens order #27", op.key == "order" an
 order, bill = other(rs.get_order, 27), other(rs.get_bill, 27)
 check("B header: order number, table, employee, open time and duration",
       op.header.title.cget("text") == "Order #27" and op.facts["table"].cget("text") == "Table 3"
-      and op.facts["taken_by"].cget("text") == "Somchai Jaidee" and op.facts["opened"].cget("text").startswith("Today")
+      and op.facts["taken_by"].cget("text") == "Somchai Jaidee" and op.facts["opened"].cget("text") == day_and_time(op.order["order_time"])
       and op.header.subtitle.cget("text").startswith("Open for "))
 rows = [op.items.tree.item(i, "values") for i in op.items.tree.get_children()]
 expected = [(l["name"], str(l["quantity"]), money(l["price_at_order"]), money(l["subtotal"])) for l in bill["lines"]]

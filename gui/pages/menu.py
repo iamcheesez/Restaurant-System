@@ -1,7 +1,9 @@
-"""Menu: search and filter dishes; add, edit, delete and sold-out actions arrive in Phase 4."""
+"""Menu: search and filter dishes, add and edit dishes, mark them sold out or available, delete them.
+Every change goes through gui/manage_actions.py and its service function."""
 from tkinter import ttk
 
 import restaurant_system as rs
+from gui import manage_actions
 from gui.formatting import money, plural
 from gui.pages.base import Page
 from gui.theme import BADGES
@@ -15,7 +17,7 @@ class MenuPage(Page):
     title = "Menu"
 
     def build(self):
-        self.header.add_action("Add dish", self.later("Adding dishes"), style="Primary.TButton")
+        self.add_button = self.header.add_action("Add dish", self.add_dish, style="Primary.TButton")
         self._timer = None
 
         filters = ttk.Frame(self.body, style="Page.TFrame")
@@ -40,17 +42,16 @@ class MenuPage(Page):
             Column("available", "Status", 130, fmt=lambda v: BADGES["available" if v else "sold_out"][0]),
             Column("order_count", "On orders", 100, anchor="e"),
         ], empty_message="No dishes match. Clear the search or choose another category.",
-            on_select=lambda r: self._update_buttons(), height=14)
-        self.table.pack(fill="both", expand=True)
-
+            on_select=lambda r: self._update_buttons(), on_activate=lambda r: self.edit_dish(), height=14)
         actions = ttk.Frame(card.body, style="Surface.TFrame")
-        actions.pack(fill="x", pady=(12, 0))
-        self.edit = ttk.Button(actions, text="Edit dish", command=self.later("Editing dishes"))
+        actions.pack(side="bottom", fill="x", pady=(12, 0))  # packed first so a short window shrinks the list,
+        self.table.pack(fill="both", expand=True)              # never the buttons
+        self.edit = ttk.Button(actions, text="Edit dish", command=self.edit_dish)
         self.edit.pack(side="left")
-        self.availability = ttk.Button(actions, text="Mark sold out", command=self.later("Changing availability"))
+        self.availability = ttk.Button(actions, text="Mark sold out", command=self.toggle_availability)
         self.availability.pack(side="left", padx=(8, 0))
         self.delete = ttk.Button(actions, text="Delete dish", style="Danger.TButton",
-                                 command=self.later("Deleting dishes"))
+                                 command=self.delete_dish)
         self.delete.pack(side="right")
         self._update_buttons()
 
@@ -70,6 +71,48 @@ class MenuPage(Page):
         self.header.set(subtitle=f"{plural(len(dishes), 'dish', 'dishes')} shown" +
                                  (f", {sold_out} sold out." if sold_out else "."))
         self._update_buttons()
+
+    # ------------------------------------------------------------ actions
+
+    def add_dish(self):
+        item_id = manage_actions.add_dish(self.app)
+        if item_id is not None:
+            self._show_dish(item_id)
+        else:
+            self.refresh()
+
+    def edit_dish(self):
+        dish = self.table.selected()
+        if dish is None:
+            return
+        manage_actions.edit_dish(self.app, dish)
+        self._show_dish(dish["item_id"])
+
+    def toggle_availability(self):
+        dish = self.table.selected()
+        if dish is None:
+            return
+        manage_actions.set_availability(self.app, dish, not dish["available"])
+        self._show_dish(dish["item_id"])
+
+    def delete_dish(self):
+        dish = self.table.selected()
+        if dish is None:
+            return
+        manage_actions.delete_dish(self.app, dish)
+        self.refresh()
+
+    def _show_dish(self, item_id):
+        """Refresh and keep the dish selected. If the filters hide it (say it was just marked sold out
+        with sold-out dishes hidden, or a new dish is in another category), clear them first."""
+        self.refresh()
+        if self.table.select(item_id):
+            return
+        self.search.set("")
+        self.category.var.set(ALL)
+        self.show_sold_out.state(["selected"])
+        self.refresh()
+        self.table.select(item_id)
 
     def _refresh_soon(self):
         """Search while typing, but only once the typing pauses."""

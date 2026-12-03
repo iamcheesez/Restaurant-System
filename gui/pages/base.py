@@ -45,7 +45,3 @@ class Page(ttk.Frame):
         """Read data for the page. A failure shows in the status bar (no dialog) and returns None."""
         ok, result = self.app.call(service, *args, dialog=False, **kwargs)
         return result if ok else None
-
-    def later(self, action):
-        """Command for a button whose action arrives in Phase 4. It changes nothing."""
-        return lambda: self.app.status.info(f"{action} is not available yet. It is added in Phase 4.")
